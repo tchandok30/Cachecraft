@@ -24,7 +24,7 @@ app.get("/api/health/db", async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: "Database connected",
-      timestamp: result.rows[0].now
+      timestamp: result[0][0].now
     });
 
   } catch (error) {
