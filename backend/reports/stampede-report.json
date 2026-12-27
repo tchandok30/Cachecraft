@@ -1,0 +1,479 @@
+{
+  "project": "CacheCraft",
+  "experiment": "Cache Stampede Protection",
+  "generatedAt": "2026-12-25T16:17:30.989Z",
+  "environment": {
+    "nodeVersion": "v22.14.0",
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "methodology": {
+    "warmupRuns": 2,
+    "measuredRuns": 5,
+    "databaseDelayMs": 50,
+    "concurrencyLevels": [
+      10,
+      50,
+      100,
+      500,
+      1000
+    ]
+  },
+  "results": [
+    {
+      "concurrency": 10,
+      "normalLoaderCalls": 10,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 9,
+      "reductionPercentage": 90,
+      "medianNormalDurationMs": 56.442,
+      "medianProtectedDurationMs": 55.945,
+      "individualTrials": [
+        {
+          "configuration": {
+            "requestCount": 10,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 53.192,
+            "loaderCalls": 10
+          },
+          "withSingleFlight": {
+            "durationMs": 62.169,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 9,
+          "reductionPercentage": 90
+        },
+        {
+          "configuration": {
+            "requestCount": 10,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 62.384,
+            "loaderCalls": 10
+          },
+          "withSingleFlight": {
+            "durationMs": 55.945,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 9,
+          "reductionPercentage": 90
+        },
+        {
+          "configuration": {
+            "requestCount": 10,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 56.442,
+            "loaderCalls": 10
+          },
+          "withSingleFlight": {
+            "durationMs": 53.664,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 9,
+          "reductionPercentage": 90
+        },
+        {
+          "configuration": {
+            "requestCount": 10,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 65.701,
+            "loaderCalls": 10
+          },
+          "withSingleFlight": {
+            "durationMs": 53.181,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 9,
+          "reductionPercentage": 90
+        },
+        {
+          "configuration": {
+            "requestCount": 10,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 54.512,
+            "loaderCalls": 10
+          },
+          "withSingleFlight": {
+            "durationMs": 60.9,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 9,
+          "reductionPercentage": 90
+        }
+      ]
+    },
+    {
+      "concurrency": 50,
+      "normalLoaderCalls": 50,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 49,
+      "reductionPercentage": 98,
+      "medianNormalDurationMs": 59.063,
+      "medianProtectedDurationMs": 53.367,
+      "individualTrials": [
+        {
+          "configuration": {
+            "requestCount": 50,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 64.364,
+            "loaderCalls": 50
+          },
+          "withSingleFlight": {
+            "durationMs": 50.984,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 49,
+          "reductionPercentage": 98
+        },
+        {
+          "configuration": {
+            "requestCount": 50,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 52.562,
+            "loaderCalls": 50
+          },
+          "withSingleFlight": {
+            "durationMs": 53.367,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 49,
+          "reductionPercentage": 98
+        },
+        {
+          "configuration": {
+            "requestCount": 50,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 62.168,
+            "loaderCalls": 50
+          },
+          "withSingleFlight": {
+            "durationMs": 61.398,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 49,
+          "reductionPercentage": 98
+        },
+        {
+          "configuration": {
+            "requestCount": 50,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 59.063,
+            "loaderCalls": 50
+          },
+          "withSingleFlight": {
+            "durationMs": 56.092,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 49,
+          "reductionPercentage": 98
+        },
+        {
+          "configuration": {
+            "requestCount": 50,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 51.968,
+            "loaderCalls": 50
+          },
+          "withSingleFlight": {
+            "durationMs": 52.041,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 49,
+          "reductionPercentage": 98
+        }
+      ]
+    },
+    {
+      "concurrency": 100,
+      "normalLoaderCalls": 100,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 99,
+      "reductionPercentage": 99,
+      "medianNormalDurationMs": 56.477,
+      "medianProtectedDurationMs": 52.77,
+      "individualTrials": [
+        {
+          "configuration": {
+            "requestCount": 100,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 50.589,
+            "loaderCalls": 100
+          },
+          "withSingleFlight": {
+            "durationMs": 52.77,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 99,
+          "reductionPercentage": 99
+        },
+        {
+          "configuration": {
+            "requestCount": 100,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 55.044,
+            "loaderCalls": 100
+          },
+          "withSingleFlight": {
+            "durationMs": 58.988,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 99,
+          "reductionPercentage": 99
+        },
+        {
+          "configuration": {
+            "requestCount": 100,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 58.837,
+            "loaderCalls": 100
+          },
+          "withSingleFlight": {
+            "durationMs": 65.445,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 99,
+          "reductionPercentage": 99
+        },
+        {
+          "configuration": {
+            "requestCount": 100,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 56.477,
+            "loaderCalls": 100
+          },
+          "withSingleFlight": {
+            "durationMs": 52.152,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 99,
+          "reductionPercentage": 99
+        },
+        {
+          "configuration": {
+            "requestCount": 100,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 57.205,
+            "loaderCalls": 100
+          },
+          "withSingleFlight": {
+            "durationMs": 52.704,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 99,
+          "reductionPercentage": 99
+        }
+      ]
+    },
+    {
+      "concurrency": 500,
+      "normalLoaderCalls": 500,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 499,
+      "reductionPercentage": 99.8,
+      "medianNormalDurationMs": 59.344,
+      "medianProtectedDurationMs": 60.148,
+      "individualTrials": [
+        {
+          "configuration": {
+            "requestCount": 500,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 53.651,
+            "loaderCalls": 500
+          },
+          "withSingleFlight": {
+            "durationMs": 60.148,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 499,
+          "reductionPercentage": 99.8
+        },
+        {
+          "configuration": {
+            "requestCount": 500,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 60.023,
+            "loaderCalls": 500
+          },
+          "withSingleFlight": {
+            "durationMs": 54.416,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 499,
+          "reductionPercentage": 99.8
+        },
+        {
+          "configuration": {
+            "requestCount": 500,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 59.729,
+            "loaderCalls": 500
+          },
+          "withSingleFlight": {
+            "durationMs": 60.387,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 499,
+          "reductionPercentage": 99.8
+        },
+        {
+          "configuration": {
+            "requestCount": 500,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 58.378,
+            "loaderCalls": 500
+          },
+          "withSingleFlight": {
+            "durationMs": 61.667,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 499,
+          "reductionPercentage": 99.8
+        },
+        {
+          "configuration": {
+            "requestCount": 500,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 59.344,
+            "loaderCalls": 500
+          },
+          "withSingleFlight": {
+            "durationMs": 51.539,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 499,
+          "reductionPercentage": 99.8
+        }
+      ]
+    },
+    {
+      "concurrency": 1000,
+      "normalLoaderCalls": 1000,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 999,
+      "reductionPercentage": 99.9,
+      "medianNormalDurationMs": 57.251,
+      "medianProtectedDurationMs": 53.198,
+      "individualTrials": [
+        {
+          "configuration": {
+            "requestCount": 1000,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 58.744,
+            "loaderCalls": 1000
+          },
+          "withSingleFlight": {
+            "durationMs": 52.555,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 999,
+          "reductionPercentage": 99.9
+        },
+        {
+          "configuration": {
+            "requestCount": 1000,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 57.251,
+            "loaderCalls": 1000
+          },
+          "withSingleFlight": {
+            "durationMs": 58.564,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 999,
+          "reductionPercentage": 99.9
+        },
+        {
+          "configuration": {
+            "requestCount": 1000,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 58.077,
+            "loaderCalls": 1000
+          },
+          "withSingleFlight": {
+            "durationMs": 53.421,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 999,
+          "reductionPercentage": 99.9
+        },
+        {
+          "configuration": {
+            "requestCount": 1000,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 53.361,
+            "loaderCalls": 1000
+          },
+          "withSingleFlight": {
+            "durationMs": 52.729,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 999,
+          "reductionPercentage": 99.9
+        },
+        {
+          "configuration": {
+            "requestCount": 1000,
+            "databaseDelayMs": 50
+          },
+          "withoutSingleFlight": {
+            "durationMs": 53.592,
+            "loaderCalls": 1000
+          },
+          "withSingleFlight": {
+            "durationMs": 53.198,
+            "loaderCalls": 1
+          },
+          "callsAvoided": 999,
+          "reductionPercentage": 99.9
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "project": "CacheCraft",
+  "experiment": "Real MySQL Cache Stampede",
+  "generatedAt": "2026-12-25T16:19:16.504Z",
+  "methodology": {
+    "database": "MySQL",
+    "warmupRuns": 1,
+    "measuredRuns": 5,
+    "concurrencyLevels": [
+      10,
+      50,
+      100,
+      500
+    ],
+    "cachePolicy": "LRU",
+    "sameKey": "product:1"
+  },
+  "results": [
+    {
+      "concurrency": 10,
+      "normalLoaderCalls": 10,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 9,
+      "reductionPercentage": 90,
+      "medianNormalDurationMs": 1.448,
+      "medianProtectedDurationMs": 0.573
+    },
+    {
+      "concurrency": 50,
+      "normalLoaderCalls": 50,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 49,
+      "reductionPercentage": 98,
+      "medianNormalDurationMs": 7.544,
+      "medianProtectedDurationMs": 0.738
+    },
+    {
+      "concurrency": 100,
+      "normalLoaderCalls": 100,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 99,
+      "reductionPercentage": 99,
+      "medianNormalDurationMs": 15.869,
+      "medianProtectedDurationMs": 0.708
+    },
+    {
+      "concurrency": 500,
+      "normalLoaderCalls": 500,
+      "protectedLoaderCalls": 1,
+      "callsAvoided": 499,
+      "reductionPercentage": 99.8,
+      "medianNormalDurationMs": 58.466,
+      "medianProtectedDurationMs": 0.766
+    }
+  ]
+}
