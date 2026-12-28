@@ -4,7 +4,7 @@ const app = require("./app");
 const pool = require("./config/database");
 const initializeDatabase = require("./config/initDatabase");
 const initializeTables = require("./config/initTables");
-const PORT = process.env.PORT || 5000;
+
 
 async function startServer() {
   try {

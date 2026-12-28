@@ -388,6 +388,15 @@ CacheCraft was built to explore some important backend and systems concepts:
 
 **Note:** This is a local mixed-API load test, not a database-only benchmark or production capacity measurement.
 
+## Continuous Integration
+
+Implemented GitHub Actions CI pipeline to automate:
+
+- Backend unit tests using Vitest.
+- Frontend production builds using Vite.
+- Workflow execution on pushes and pull requests to main/master.
+
+**Latest CI Run:** Successful
 ## Future Improvements
 
 Potential extensions include:
