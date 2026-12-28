@@ -1,6 +1,8 @@
+
 const pool = require("./database");
 
 async function initializeTables() {
+  // Benchmark history table
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS benchmark_experiments (
       id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -13,6 +15,14 @@ async function initializeTables() {
       results JSON NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_created_at (created_at)
+    )
+  `);
+
+  // Stampede Lab product table
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS cachecraft_stampede_products (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(255) NOT NULL
     )
   `);
 
