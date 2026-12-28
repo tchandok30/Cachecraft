@@ -1,4 +1,5 @@
-import pool from "../config/database.js";
+
+const pool = require("../config/database");
 
 class CacheAsideRepository {
   async findProductById(id) {
@@ -9,8 +10,8 @@ class CacheAsideRepository {
       [id]
     );
 
-    return rows[0] ?? null;
+    return rows[0] || null;
   }
 }
 
-export default new CacheAsideRepository();
+module.exports = new CacheAsideRepository();

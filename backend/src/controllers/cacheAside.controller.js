@@ -1,6 +1,7 @@
-import productCacheService from "../services/productCache.service.js";
 
-export const getProduct = async (req, res, next) => {
+const ProductCacheService = require("../services/productCache.service");
+
+const getProduct = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
@@ -11,7 +12,7 @@ export const getProduct = async (req, res, next) => {
       });
     }
 
-    const product = await productCacheService.getProduct(id);
+    const product = await ProductCacheService.getProduct(id);
 
     if (!product) {
       return res.status(404).json({
@@ -20,7 +21,7 @@ export const getProduct = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: product
     });
@@ -29,9 +30,48 @@ export const getProduct = async (req, res, next) => {
   }
 };
 
-export const getStats = (req, res) => {
-  res.status(200).json({
+const getStats = (req, res) => {
+  return res.status(200).json({
     success: true,
-    data: productCacheService.getStats()
+    data: ProductCacheService.getStats()
   });
+};
+
+const runExperiment = async (req, res, next) => {
+  try {
+    const productId = Number(req.body.productId);
+    const concurrency = Number(req.body.concurrency);
+
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID"
+      });
+    }
+
+    if (![10, 50, 100, 500].includes(concurrency)) {
+      return res.status(400).json({
+        success: false,
+        message: "Concurrency must be 10, 50, 100 or 500"
+      });
+    }
+
+    const result = await ProductCacheService.runExperiment({
+      productId,
+      concurrency
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getProduct,
+  getStats,
+  runExperiment
 };
