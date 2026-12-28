@@ -28,5 +28,8 @@ async function initializeTables() {
 
   console.log("Database tables initialized!");
 }
-
+await pool.execute(`
+  INSERT IGNORE INTO cachecraft_stampede_products (id, name)
+  VALUES (1, 'CacheCraft Demo Product')
+`);
 module.exports = initializeTables;
