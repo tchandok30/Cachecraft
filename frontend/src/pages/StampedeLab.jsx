@@ -9,27 +9,115 @@ import {
   AlertTriangle,
   ArrowDown,
   Layers,
-  Clock3
+  Clock3,
+  ArrowRight,
+  Radio,
+  CheckCircle2
 } from "lucide-react";
 
 import api, { getCacheStats } from "../services/api";
 
 const concurrencyOptions = [10, 50, 100, 500];
 
+function StatCard({ label, value, icon: Icon, index }) {
+  return (
+    <div className="min-w-0 border border-[#202A3A] bg-[#111827] p-4 transition-colors hover:border-[#354764] sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-medium uppercase tracking-[1.1px] text-[#8793AA]">
+          {label}
+        </p>
+        <div className="flex h-8 w-8 items-center justify-center border border-[#28354B] bg-[#0B1120]">
+          <Icon size={15} className="text-[#638CFF]" />
+        </div>
+      </div>
+
+      <p className="mt-4 text-2xl font-semibold tracking-tight tabular-nums text-[#E5EAF5] sm:text-3xl">
+        {Number(value).toLocaleString("en-IN")}
+      </p>
+
+      <div className="mt-4 h-[2px] w-full bg-[#202A3A]">
+        <div
+          className="h-full bg-[#638CFF]"
+          style={{ width: `${Math.max(12, 35 - index * 5)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function FlowStep({ icon: Icon, title, description, accent = false }) {
+  return (
+    <div
+      className={`min-w-0 flex-1 border p-4 text-left ${
+        accent
+          ? "border-[#405B91] bg-[#111D35]"
+          : "border-[#202A3A] bg-[#0B1120]"
+      }`}
+    >
+      <div
+        className={`mb-4 flex h-9 w-9 items-center justify-center border ${
+          accent
+            ? "border-[#405B91] bg-[#172849]"
+            : "border-[#28354B] bg-[#111827]"
+        }`}
+      >
+        <Icon size={17} className="text-[#638CFF]" />
+      </div>
+
+      <p className="text-sm font-semibold text-[#E5EAF5]">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-[#8793AA]">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+function SectionHeading({ number, label, description, action }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 font-mono text-[11px] text-[#638CFF]">
+          {number}
+        </span>
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-[#E5EAF5] sm:text-lg">
+            {label}
+          </h2>
+          {description && (
+            <p className="mt-1 text-xs leading-5 text-[#8793AA]">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}
+
 export default function StampedeLab() {
   const [concurrency, setConcurrency] = useState(100);
   const [productId, setProductId] = useState("1");
+
   const [stats, setStats] = useState(null);
   const [results, setResults] = useState(null);
+
   const [loading, setLoading] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [error, setError] = useState("");
 
   const loadStats = async () => {
+    setStatsLoading(true);
+
     try {
       const data = await getCacheStats();
       setStats(data);
+      return data;
     } catch {
       setError("Unable to fetch cache statistics.");
+      return null;
+    } finally {
+      setStatsLoading(false);
     }
   };
 
@@ -38,7 +126,11 @@ export default function StampedeLab() {
   }, []);
 
   const runExperiment = async () => {
-    if (!productId.trim()) {
+    if (loading) return;
+
+    const trimmedProductId = productId.trim();
+
+    if (!trimmedProductId) {
       setError("Enter a valid product ID.");
       return;
     }
@@ -48,28 +140,41 @@ export default function StampedeLab() {
     setResults(null);
 
     try {
-      // Send concurrent requests for the same product.
       const start = performance.now();
 
-      const responses = await Promise.all(
+      const responses = await Promise.allSettled(
         Array.from({ length: concurrency }, () =>
-          api.get(`/cache-aside/products/${encodeURIComponent(productId)}`)
+          api.get(
+            `/cache-aside/products/${encodeURIComponent(trimmedProductId)}`
+          )
         )
       );
 
       const duration = performance.now() - start;
 
-      await loadStats();
+      const successful = responses.filter(
+        (response) => response.status === "fulfilled"
+      ).length;
+
+      const failed = responses.length - successful;
 
       setResults({
         totalRequests: responses.length,
         duration: duration.toFixed(2),
-        successful: responses.length,
-        failed: 0
+        successful,
+        failed
       });
+
+      await loadStats();
+
+      if (failed > 0) {
+        setError(
+          `${failed} of ${responses.length} requests failed. Check the product ID or backend logs.`
+        );
+      }
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.response?.data?.message ||
         "Experiment failed. Check the backend and product ID."
       );
     } finally {
@@ -78,110 +183,109 @@ export default function StampedeLab() {
   };
 
   const statCards = [
-    {
-      label: "Cache Hits",
-      value: stats?.cacheHits ?? 0,
-      icon: Zap
-    },
-    {
-      label: "Cache Misses",
-      value: stats?.cacheMisses ?? 0,
-      icon: Database
-    },
-    {
-      label: "Loader Calls",
-      value: stats?.loaderCalls ?? 0,
-      icon: Activity
-    },
-    {
-      label: "Active Requests",
-      value: stats?.activeRequests ?? 0,
-      icon: Layers
-    }
+    { label: "Cache Hits", value: stats?.cacheHits ?? 0, icon: Zap },
+    { label: "Cache Misses", value: stats?.cacheMisses ?? 0, icon: Database },
+    { label: "Loader Calls", value: stats?.loaderCalls ?? 0, icon: Activity },
+    { label: "Active Requests", value: stats?.activeRequests ?? 0, icon: Layers }
   ];
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] text-[#e8e9ed] px-6 py-8 md:px-10">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <main className="min-h-screen w-full overflow-x-hidden bg-[#080B14] px-3 py-6 text-[#E5EAF5] sm:px-5 sm:py-8 lg:px-8">
+      <div className="mx-auto w-full max-w-[1350px] min-w-0 space-y-7 sm:space-y-9">
 
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-[#ed795f] text-xs font-semibold tracking-[0.2em] uppercase mb-3">
-              <span className="w-2 h-2 rounded-full bg-[#ed795f]" />
-              CacheCraft / Reliability Lab
+        {/* HEADER */}
+        <header className="flex min-w-0 flex-col justify-between gap-5 border-b border-[#202A3A] pb-6 sm:flex-row sm:items-end sm:pb-7">
+          <div className="min-w-0">
+            <div className="mb-3 flex items-center gap-2 font-mono text-[10px] tracking-[1.7px] text-[#638CFF]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#638CFF]" />
+              CACHECRAFT / RELIABILITY LAB
             </div>
 
-            <h1 className="text-3xl md:text-4xl font-semibold tracking-tight">
-              Stampede <span className="text-[#ed795f]">Lab.</span>
+            <h1 className="text-3xl font-semibold tracking-[-1.5px] text-[#E5EAF5] sm:text-5xl">
+              Stampede Lab<span className="text-[#638CFF]">.</span>
             </h1>
 
-            <p className="text-[#858b98] mt-2 max-w-xl text-sm leading-6">
-              Explore what happens when multiple requests miss the cache
-              simultaneously — and how request coalescing prevents duplicate
-              database work.
+            <p className="mt-3 max-w-xl text-xs leading-6 text-[#8793AA] sm:text-sm">
+              Investigate cache stampedes under concurrent traffic and measure
+              how request coalescing prevents duplicate loader operations.
             </p>
           </div>
 
           <button
             type="button"
             onClick={loadStats}
-            className="flex items-center justify-center gap-2 border border-[#303746] bg-[#141a25] hover:bg-[#1b2330] px-4 py-2.5 rounded-lg text-sm transition"
+            disabled={statsLoading || loading}
+            className="flex w-full shrink-0 items-center justify-center gap-2 border border-[#28354B] bg-[#111827] px-4 py-2.5 text-xs font-medium text-[#C7D2E5] transition hover:border-[#638CFF] hover:bg-[#152039] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:text-sm"
           >
-            <RefreshCw size={15} />
-            Refresh stats
+            <RefreshCw
+              size={14}
+              className={statsLoading ? "animate-spin" : ""}
+            />
+            {statsLoading ? "Refreshing..." : "Refresh stats"}
           </button>
-        </div>
+        </header>
 
-        {/* Explanation */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-[#141a25] border border-[#303746] rounded-xl p-5">
-            <div className="flex items-center gap-2 text-[#ed795f] mb-3">
-              <AlertTriangle size={18} />
-              <span className="text-sm font-semibold">Without protection</span>
+        {/* OVERVIEW */}
+        <section className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 sm:gap-4">
+          <div className="min-w-0 border border-[#493342] bg-[#171321] p-4 sm:p-5">
+            <div className="mb-3 flex items-center gap-2 text-[#D58AA5]">
+              <AlertTriangle size={16} />
+              <span className="text-sm font-semibold">
+                Without protection
+              </span>
             </div>
-            <p className="text-sm text-[#a1a6b1] leading-6">
-              When a popular cache key expires or is missing, many requests
-              can reach the database at once. This creates duplicate work.
+
+            <p className="text-xs leading-6 text-[#A3A6B6] sm:text-sm">
+              When a popular cache key expires or is missing, concurrent
+              requests can reach the database simultaneously, triggering
+              duplicate loader operations.
             </p>
           </div>
 
-          <div className="bg-[#141a25] border border-[#303746] rounded-xl p-5">
-            <div className="flex items-center gap-2 text-emerald-400 mb-3">
-              <ShieldCheck size={18} />
-              <span className="text-sm font-semibold">With SingleFlight</span>
+          <div className="min-w-0 border border-[#29445A] bg-[#101B2B] p-4 sm:p-5">
+            <div className="mb-3 flex items-center gap-2 text-[#36D9E8]">
+              <ShieldCheck size={16} />
+              <span className="text-sm font-semibold">
+                With SingleFlight
+              </span>
             </div>
-            <p className="text-sm text-[#a1a6b1] leading-6">
+
+            <p className="text-xs leading-6 text-[#A0B3C7] sm:text-sm">
               Concurrent requests for the same key share one in-flight
-              operation. Other requests wait for its result instead of
-              repeating the database query.
+              operation. Other callers wait for the shared result instead
+              of repeating the loader work.
             </p>
           </div>
-        </div>
+        </section>
 
-        {/* Experiment controls */}
-        <section className="bg-[#141a25] border border-[#303746] rounded-xl p-6">
-          <div className="flex items-center gap-2 mb-6">
-            <Activity size={18} className="text-[#ed795f]" />
-            <h2 className="font-semibold text-lg">Run experiment</h2>
-          </div>
+        {/* EXPERIMENT CONTROLS */}
+        <section className="min-w-0 border border-[#202A3A] bg-[#111827] p-4 sm:p-5 lg:p-6">
+          <SectionHeading
+            number="01 /"
+            label="Experiment configuration"
+            description="Configure concurrent traffic and choose the cache key to test."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div>
-              <label className="block text-xs text-[#858b98] mb-2">
+          <div className="grid min-w-0 grid-cols-1 items-end gap-5 lg:grid-cols-[1fr_1fr_1.1fr]">
+
+            {/* CONCURRENCY */}
+            <div className="min-w-0">
+              <label className="mb-3 block text-[11px] font-medium uppercase tracking-[1px] text-[#8793AA]">
                 Concurrent requests
               </label>
+
               <div className="grid grid-cols-4 gap-2">
                 {concurrencyOptions.map((option) => (
                   <button
                     type="button"
                     key={option}
+                    disabled={loading}
                     onClick={() => setConcurrency(option)}
-                    className={`py-2 rounded-lg text-sm border transition ${
+                    className={`min-w-0 border py-2.5 font-mono text-xs transition sm:text-sm ${
                       concurrency === option
-                        ? "bg-[#ed795f] border-[#ed795f] text-[#171311] font-semibold"
-                        : "bg-[#0e121a] border-[#303746] text-[#a1a6b1] hover:border-[#ed795f]"
-                    }`}
+                        ? "border-[#638CFF] bg-[#1B2D50] font-semibold text-[#E5EAF5]"
+                        : "border-[#28354B] bg-[#0B1120] text-[#8793AA] hover:border-[#638CFF] hover:text-[#E5EAF5]"
+                    } disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                     {option}
                   </button>
@@ -189,157 +293,270 @@ export default function StampedeLab() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs text-[#858b98] mb-2">
+            {/* PRODUCT ID */}
+            <div className="min-w-0">
+              <label
+                htmlFor="product-id"
+                className="mb-3 block text-[11px] font-medium uppercase tracking-[1px] text-[#8793AA]"
+              >
                 Product ID
               </label>
+
               <input
+                id="product-id"
                 value={productId}
+                disabled={loading}
                 onChange={(e) => setProductId(e.target.value)}
                 placeholder="Enter product ID"
-                className="w-full bg-[#0e121a] border border-[#303746] rounded-lg px-4 py-2.5 text-sm outline-none focus:border-[#ed795f]"
+                className="w-full min-w-0 border border-[#28354B] bg-[#0B1120] px-3 py-2.5 text-sm text-[#E5EAF5] outline-none transition placeholder:text-[#536078] focus:border-[#638CFF] disabled:opacity-50"
               />
             </div>
 
-            <div className="flex items-end">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={runExperiment}
-                className="w-full bg-[#ed795f] hover:bg-[#f1846b] disabled:opacity-50 text-[#171311] font-semibold rounded-lg py-2.5 text-sm flex items-center justify-center gap-2 transition"
-              >
-                {loading ? (
-                  <RefreshCw size={16} className="animate-spin" />
-                ) : (
-                  <Zap size={16} />
-                )}
-                {loading ? "Running..." : "Fire concurrent requests"}
-              </button>
-            </div>
+            {/* RUN */}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={runExperiment}
+              className="flex w-full min-w-0 items-center justify-center gap-2 bg-[#638CFF] px-4 py-3 text-sm font-semibold text-[#080B14] transition hover:bg-[#82A3FF] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? (
+                <RefreshCw size={16} className="animate-spin" />
+              ) : (
+                <Zap size={16} />
+              )}
+              {loading ? "Running experiment..." : "Fire concurrent requests"}
+              {!loading && <ArrowRight size={15} />}
+            </button>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#202A3A] pt-4 font-mono text-[9px] tracking-wide text-[#718099]">
+            <span>REQUESTS: {concurrency}</span>
+            <span>PRODUCT: {productId.trim() || "—"}</span>
+            <span>MODE: PARALLEL</span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#36D9E8]" />
+              SINGLEFLIGHT ENABLED
+            </span>
           </div>
 
           {error && (
-            <p className="mt-4 text-sm text-red-400">{error}</p>
+            <div className="mt-4 flex min-w-0 items-start gap-2 border border-[#653B4C] bg-[#1B1420] p-3 text-xs leading-5 text-[#E3A0B3]">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+              <span className="break-words">{error}</span>
+            </div>
           )}
         </section>
 
-        {/* Result */}
-        {results && (
-          <section className="bg-[#141a25] border border-[#303746] rounded-xl p-6">
-            <div className="flex items-center gap-2 mb-6">
-              <ShieldCheck size={18} className="text-emerald-400" />
-              <h2 className="font-semibold text-lg">Experiment result</h2>
-            </div>
+        {/* RUNNING STATE */}
+        {loading && (
+          <section className="border border-[#29445A] bg-[#101B2B] p-6 sm:p-8">
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-12 w-12 items-center justify-center border border-[#405B91] bg-[#172849]">
+                <RefreshCw size={21} className="animate-spin text-[#638CFF]" />
+              </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-[#0e121a] rounded-lg p-4">
-                <p className="text-xs text-[#858b98]">Requests sent</p>
-                <p className="text-2xl font-semibold mt-2 tabular-nums">
+              <h3 className="mt-4 text-sm font-semibold text-[#E5EAF5]">
+                Sending concurrent requests
+              </h3>
+
+              <p className="mt-2 text-xs leading-5 text-[#8793AA]">
+                Waiting for {concurrency} responses from the backend.
+              </p>
+
+              <div className="mt-5 h-[2px] w-full max-w-xs overflow-hidden bg-[#202A3A]">
+                <div className="h-full w-1/3 animate-pulse bg-[#638CFF]" />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* RESULTS */}
+        {results && (
+          <section className="min-w-0 border border-[#202A3A] bg-[#111827] p-4 sm:p-5 lg:p-6">
+            <SectionHeading
+              number="02 /"
+              label="Experiment results"
+              description="Browser-to-backend request execution summary."
+              action={
+                <span
+                  className={`flex items-center gap-1.5 font-mono text-[9px] tracking-wide ${
+                    results.failed === 0 ? "text-[#36D9A0]" : "text-[#E3A0B3]"
+                  }`}
+                >
+                  {results.failed === 0 ? (
+                    <CheckCircle2 size={13} />
+                  ) : (
+                    <AlertTriangle size={13} />
+                  )}
+                  {results.failed === 0
+                    ? "ALL REQUESTS COMPLETED"
+                    : "PARTIAL FAILURE"}
+                </span>
+              }
+            />
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
+              <div className="min-w-0 border border-[#28354B] bg-[#0B1120] p-3 sm:p-4">
+                <p className="text-[10px] uppercase tracking-wide text-[#8793AA] sm:text-xs">
+                  Requests sent
+                </p>
+                <p className="mt-3 text-2xl font-semibold tabular-nums text-[#E5EAF5] sm:text-3xl">
                   {results.totalRequests}
                 </p>
               </div>
 
-              <div className="bg-[#0e121a] rounded-lg p-4">
-                <p className="text-xs text-[#858b98]">Successful</p>
-                <p className="text-2xl font-semibold text-emerald-400 mt-2 tabular-nums">
+              <div className="min-w-0 border border-[#245044] bg-[#0D1C1B] p-3 sm:p-4">
+                <p className="text-[10px] uppercase tracking-wide text-[#8793AA] sm:text-xs">
+                  Successful
+                </p>
+                <p className="mt-3 text-2xl font-semibold tabular-nums text-[#36D9A0] sm:text-3xl">
                   {results.successful}
                 </p>
               </div>
 
-              <div className="bg-[#0e121a] rounded-lg p-4">
-                <p className="text-xs text-[#858b98]">Failed</p>
-                <p className="text-2xl font-semibold text-red-400 mt-2 tabular-nums">
+              <div className="min-w-0 border border-[#653B4C] bg-[#1B1420] p-3 sm:p-4">
+                <p className="text-[10px] uppercase tracking-wide text-[#8793AA] sm:text-xs">
+                  Failed
+                </p>
+                <p className="mt-3 text-2xl font-semibold tabular-nums text-[#E3A0B3] sm:text-3xl">
                   {results.failed}
                 </p>
               </div>
 
-              <div className="bg-[#0e121a] rounded-lg p-4">
-                <p className="text-xs text-[#858b98]">Elapsed time</p>
-                <p className="text-2xl font-semibold mt-2 tabular-nums">
+              <div className="min-w-0 border border-[#28354B] bg-[#0B1120] p-3 sm:p-4">
+                <p className="text-[10px] uppercase tracking-wide text-[#8793AA] sm:text-xs">
+                  Elapsed time
+                </p>
+                <p className="mt-3 text-2xl font-semibold tabular-nums text-[#E5EAF5] sm:text-3xl">
                   {results.duration}
-                  <span className="text-xs text-[#858b98] ml-1">ms</span>
+                  <span className="ml-1 text-xs font-normal text-[#8793AA]">
+                    ms
+                  </span>
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-[#858b98] mt-4 leading-5">
-              These measurements cover requests from the browser to the
-              backend. They are not a direct measurement of cache algorithm
-              latency or database query time.
-            </p>
+            <div className="mt-5 border-t border-[#202A3A] pt-4">
+              <p className="text-[10px] leading-5 text-[#718099] sm:text-xs">
+                Measurement scope: browser-to-backend request duration.
+                These values are not a direct measurement of cache algorithm
+                latency or database query execution time.
+              </p>
+            </div>
           </section>
         )}
 
-        {/* Live stats */}
-        <section>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-lg font-semibold">Cache statistics</h2>
-              <p className="text-xs text-[#858b98] mt-1">
-                Values reported by the backend cache-aside service
-              </p>
-            </div>
-            <span className="text-xs text-[#858b98]">Live snapshot</span>
-          </div>
+        {/* LIVE STATS */}
+        <section className="min-w-0">
+          <SectionHeading
+            number="03 /"
+            label="Cache statistics"
+            description="Live counters reported by the backend cache-aside service."
+            action={
+              <span className="flex items-center gap-2 font-mono text-[9px] tracking-wide text-[#8793AA]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    statsLoading
+                      ? "animate-pulse bg-[#638CFF]"
+                      : "bg-[#36D9A0]"
+                  }`}
+                />
+                {statsLoading ? "UPDATING" : "LATEST SNAPSHOT"}
+              </span>
+            }
+          />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {statCards.map(({ label, value, icon: Icon }) => (
-              <div
+          <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
+            {statCards.map(({ label, value, icon }, index) => (
+              <StatCard
                 key={label}
-                className="bg-[#141a25] border border-[#303746] rounded-xl p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-[#858b98]">{label}</p>
-                  <Icon size={17} className="text-[#ed795f]" />
-                </div>
-                <p className="text-3xl font-semibold mt-4 tabular-nums">
-                  {value}
-                </p>
-              </div>
+                label={label}
+                value={value}
+                icon={icon}
+                index={index}
+              />
             ))}
           </div>
         </section>
 
-        {/* Flow */}
-        <section className="bg-[#141a25] border border-[#303746] rounded-xl p-6">
-          <h2 className="font-semibold mb-2">How request coalescing works</h2>
-          <p className="text-sm text-[#858b98] mb-6">
-            Multiple requests for one missing key share a single loader call.
-          </p>
+        {/* REQUEST FLOW */}
+        <section className="min-w-0 border border-[#202A3A] bg-[#111827] p-4 sm:p-5 lg:p-6">
+          <SectionHeading
+            number="04 /"
+            label="Request coalescing"
+            description="How SingleFlight coordinates concurrent requests for the same cache key."
+          />
 
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="w-full md:flex-1 bg-[#0e121a] border border-[#303746] rounded-lg p-4 text-center">
-              <Activity className="mx-auto text-[#ed795f] mb-2" size={20} />
-              <p className="text-sm font-semibold">Concurrent requests</p>
-              <p className="text-xs text-[#858b98] mt-1">Same product key</p>
-            </div>
+          <div className="flex min-w-0 flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-3">
+            <FlowStep
+              icon={Activity}
+              title="Concurrent requests"
+              description="Multiple callers, same product key."
+            />
 
-            <ArrowDown className="text-[#ed795f] rotate-[-90deg] hidden md:block" size={20} />
+            <ArrowDown
+              size={16}
+              className="mx-auto shrink-0 text-[#638CFF] md:hidden"
+            />
+            <ArrowRight
+              size={16}
+              className="hidden shrink-0 text-[#638CFF] md:block"
+            />
 
-            <div className="w-full md:flex-1 bg-[#0e121a] border border-[#ed795f]/50 rounded-lg p-4 text-center">
-              <Layers className="mx-auto text-[#ed795f] mb-2" size={20} />
-              <p className="text-sm font-semibold">SingleFlight</p>
-              <p className="text-xs text-[#858b98] mt-1">One in-flight promise</p>
-            </div>
+            <FlowStep
+              icon={Layers}
+              title="SingleFlight"
+              description="One shared in-flight promise."
+              accent
+            />
 
-            <ArrowDown className="text-[#ed795f] rotate-[-90deg] hidden md:block" size={20} />
+            <ArrowDown
+              size={16}
+              className="mx-auto shrink-0 text-[#638CFF] md:hidden"
+            />
+            <ArrowRight
+              size={16}
+              className="hidden shrink-0 text-[#638CFF] md:block"
+            />
 
-            <div className="w-full md:flex-1 bg-[#0e121a] border border-[#303746] rounded-lg p-4 text-center">
-              <Database className="mx-auto text-emerald-400 mb-2" size={20} />
-              <p className="text-sm font-semibold">Database loader</p>
-              <p className="text-xs text-[#858b98] mt-1">One shared operation</p>
-            </div>
+            <FlowStep
+              icon={Database}
+              title="Database loader"
+              description="One shared loader operation."
+            />
 
-            <ArrowDown className="text-[#ed795f] rotate-[-90deg] hidden md:block" size={20} />
+            <ArrowDown
+              size={16}
+              className="mx-auto shrink-0 text-[#638CFF] md:hidden"
+            />
+            <ArrowRight
+              size={16}
+              className="hidden shrink-0 text-[#638CFF] md:block"
+            />
 
-            <div className="w-full md:flex-1 bg-[#0e121a] border border-[#303746] rounded-lg p-4 text-center">
-              <Clock3 className="mx-auto text-emerald-400 mb-2" size={20} />
-              <p className="text-sm font-semibold">Shared result</p>
-              <p className="text-xs text-[#858b98] mt-1">Returned to all callers</p>
-            </div>
+            <FlowStep
+              icon={Clock3}
+              title="Shared result"
+              description="Result returned to all callers."
+            />
+          </div>
+
+          <div className="mt-5 flex items-start gap-2 border-t border-[#202A3A] pt-4">
+            <Radio size={14} className="mt-0.5 shrink-0 text-[#36D9E8]" />
+            <p className="text-[10px] leading-5 text-[#8793AA] sm:text-xs">
+              Requests are coalesced by key while the loader operation is
+              in progress. Once the result is available, waiting callers
+              receive the shared result.
+            </p>
           </div>
         </section>
+
+        {/* FOOTER */}
+        <footer className="flex flex-col gap-2 border-t border-[#202A3A] pt-4 font-mono text-[9px] tracking-[1.2px] text-[#65738B] sm:flex-row sm:justify-between">
+          <span>CACHECRAFT / STAMPEDE LAB</span>
+          <span>COALESCE · PROTECT · MEASURE</span>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }

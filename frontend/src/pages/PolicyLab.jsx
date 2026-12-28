@@ -11,8 +11,13 @@ import {
   AlertCircle,
   RefreshCw,
   CheckCircle2,
+  ArrowUpRight,
   BarChart3,
-  Zap
+  Layers3,
+  Zap,
+  Target,
+  Cpu,
+  ChevronRight
 } from "lucide-react";
 
 import { runBenchmark } from "../services/api";
@@ -21,45 +26,57 @@ const workloads = [
   {
     value: "hotspot",
     label: "Hotspot",
-    description: "Frequent access to a small group of keys."
+    code: "01",
+    description: "A small set of keys receives most requests.",
+    pattern: "Concentrated access"
   },
   {
     value: "uniform",
     label: "Uniform",
-    description: "Keys accessed with equal probability."
+    code: "02",
+    description: "Every key has an equal probability of access.",
+    pattern: "Even distribution"
   },
   {
     value: "sequential",
     label: "Sequential",
-    description: "Sequential key access pattern."
+    code: "03",
+    description: "Keys are accessed in an increasing sequence.",
+    pattern: "Linear traversal"
   },
   {
     value: "looping",
     label: "Looping",
-    description: "Repeated access to a fixed key range."
+    code: "04",
+    description: "A fixed range of keys is repeatedly accessed.",
+    pattern: "Repeated cycle"
   },
   {
     value: "temporal-shift",
     label: "Temporal shift",
-    description: "Hot keys change during execution."
+    code: "05",
+    description: "Frequently accessed keys change over time.",
+    pattern: "Changing popularity"
   },
   {
     value: "scan-pollution",
     label: "Scan pollution",
-    description: "Large scans mixed with frequently accessed keys."
+    code: "06",
+    description: "Large scans compete with frequently used keys.",
+    pattern: "Mixed access"
   }
 ];
 
 const policies = ["LRU", "LFU", "FIFO"];
 
 const metricDefinitions = [
-  { key: "hitRatio", label: "HIT RATIO", type: "percentage" },
-  { key: "missRatio", label: "MISS RATIO", type: "percentage" },
-  { key: "throughput", label: "THROUGHPUT", type: "throughput" },
-  { key: "avgLatencyUs", label: "AVG LATENCY", type: "latency" },
-  { key: "p95LatencyUs", label: "P95 LATENCY", type: "latency" },
-  { key: "p99LatencyUs", label: "P99 LATENCY", type: "latency" },
-  { key: "evictions", label: "EVICTIONS", type: "number" }
+  { key: "hitRatio", label: "Hit ratio", type: "percentage" },
+  { key: "missRatio", label: "Miss ratio", type: "percentage" },
+  { key: "throughput", label: "Throughput", type: "throughput" },
+  { key: "avgLatencyUs", label: "Avg latency", type: "latency" },
+  { key: "p95LatencyUs", label: "P95 latency", type: "latency" },
+  { key: "p99LatencyUs", label: "P99 latency", type: "latency" },
+  { key: "evictions", label: "Evictions", type: "number" }
 ];
 
 function percentage(value) {
@@ -68,7 +85,6 @@ function percentage(value) {
   }
 
   const numericValue = Number(value);
-
   return `${(numericValue <= 1 ? numericValue * 100 : numericValue).toFixed(2)}%`;
 }
 
@@ -103,15 +119,62 @@ function getHitRatio(value) {
   return Math.min(100, Math.max(0, numericValue <= 1 ? numericValue * 100 : numericValue));
 }
 
-function Metric({ label, value, icon: Icon }) {
+function SectionHeading({ index, title, description }) {
   return (
-    <div className="rounded-xl border border-[#303746] bg-[#141a25] p-4">
-      <div className="flex items-center justify-between text-[#929aaa]">
-        <span className="text-[10px] font-mono tracking-wider">{label}</span>
-        <Icon size={16} />
+    <div className="flex items-start gap-3">
+      <span className="pt-0.5 font-mono text-[10px] text-[#638CFF]">
+        {index}
+      </span>
+      <div>
+        <h2 className="text-sm font-semibold text-[#E5EAF5]">{title}</h2>
+        {description && (
+          <p className="mt-1 text-xs leading-5 text-[#8793AA]">
+            {description}
+          </p>
+        )}
       </div>
+    </div>
+  );
+}
 
-      <div className="mt-4 text-2xl font-semibold text-[#f1f1ed]">
+function Field({ label, value, onChange, min, max, step = 1, suffix, disabled }) {
+  return (
+    <div className="min-w-0">
+      <label className="mb-2 block text-[11px] font-medium text-[#A6B1C5]">
+        {label}
+      </label>
+
+      <div className="flex items-center border border-[#28354B] bg-[#0B1120] transition focus-within:border-[#638CFF]">
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full min-w-0 bg-transparent px-3 py-3 text-sm font-mono text-[#E5EAF5] outline-none disabled:opacity-50"
+        />
+        {suffix && (
+          <span className="shrink-0 px-3 text-[9px] tracking-wider text-[#65748E]">
+            {suffix}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value, icon: Icon, accent = false }) {
+  return (
+    <div className="min-w-0 border border-[#28354B] bg-[#111827] p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2 text-[#8793AA]">
+        <span className="font-mono text-[9px] tracking-wider">{label}</span>
+        <Icon size={14} className="shrink-0 text-[#638CFF]" />
+      </div>
+      <div className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums ${
+        accent ? "text-[#638CFF]" : "text-[#E5EAF5]"
+      }`}>
         {value}
       </div>
     </div>
@@ -120,26 +183,14 @@ function Metric({ label, value, icon: Icon }) {
 
 function EmptyState({ title, description, icon: Icon = Gauge }) {
   return (
-    <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#3a4352] bg-[#111721] p-6 text-center">
-      <div className="grid h-12 w-12 place-items-center rounded-xl bg-[#202936] text-[#ff795e]">
-        <Icon size={22} />
+    <div className="flex min-h-[250px] flex-col items-center justify-center border border-dashed border-[#34435D] bg-[#0D1422] px-6 py-10 text-center">
+      <div className="grid h-12 w-12 place-items-center border border-[#30415F] bg-[#17243B] text-[#638CFF]">
+        <Icon size={21} />
       </div>
-
-      <h3 className="mt-4 text-base font-semibold text-[#f1f1ed]">
-        {title}
-      </h3>
-
-      <p className="mt-2 max-w-sm text-xs leading-5 text-[#929aaa]">
+      <h3 className="mt-5 text-sm font-semibold text-[#E5EAF5]">{title}</h3>
+      <p className="mt-2 max-w-xs text-xs leading-5 text-[#8793AA]">
         {description}
       </p>
-    </div>
-  );
-}
-
-function SectionLabel({ children }) {
-  return (
-    <div className="font-mono text-[10px] tracking-widest text-[#929aaa]">
-      {children}
     </div>
   );
 }
@@ -155,9 +206,7 @@ export default function PolicyLab() {
   const [experiment, setExperiment] = useState(null);
   const [lastPayload, setLastPayload] = useState(null);
 
-  const selectedWorkload = workloads.find(
-    (item) => item.value === workload
-  );
+  const selectedWorkload = workloads.find((item) => item.value === workload);
 
   const results = useMemo(() => {
     if (!experiment?.results) return [];
@@ -178,16 +227,11 @@ export default function PolicyLab() {
     if (!validResults.length) return null;
 
     return validResults.reduce((best, current) =>
-      getHitRatio(current[1].hitRatio) >
-      getHitRatio(best[1].hitRatio)
+      getHitRatio(current[1].hitRatio) > getHitRatio(best[1].hitRatio)
         ? current
         : best
     );
   }, [results]);
-
-  const bestHitRatio = winner
-    ? getHitRatio(winner[1].hitRatio)
-    : 0;
 
   const validateInputs = () => {
     const capacityValue = Number(capacity);
@@ -222,14 +266,10 @@ export default function PolicyLab() {
       const data = await runBenchmark(payload);
 
       if (!data?.results || typeof data.results !== "object") {
-        throw new Error(
-          "The backend response did not contain valid benchmark results."
-        );
+        throw new Error("The backend response did not contain valid benchmark results.");
       }
 
-      const returnedResults = Object.entries(data.results);
-
-      if (returnedResults.length === 0) {
+      if (Object.keys(data.results).length === 0) {
         throw new Error("The benchmark returned no policy results.");
       }
 
@@ -258,16 +298,14 @@ export default function PolicyLab() {
       return;
     }
 
-    const payload = {
+    await executeBenchmark({
       workload,
       capacity: Number(capacity),
       requestCount: Number(requestCount),
       keyRange: Number(keyRange),
       warmupRuns: 2,
       measuredRuns: 5
-    };
-
-    await executeBenchmark(payload);
+    });
   };
 
   const retryBenchmark = async () => {
@@ -293,413 +331,504 @@ export default function PolicyLab() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] px-5 py-8 text-[#f1f1ed] md:px-10">
+    <main className="min-h-screen bg-[#080B14] px-4 py-6 text-[#E5EAF5] sm:px-6 sm:py-8 lg:px-10">
       <div className="mx-auto max-w-[1450px]">
 
         {/* HEADER */}
-        <div className="flex flex-wrap items-end justify-between gap-5 border-b border-[#303746] pb-7">
-          <div>
-            <div className="font-mono text-[10px] tracking-[2px] text-[#929aaa]">
-              PERFORMANCE / EXPERIMENT 02
+        <header className="border-b border-[#202A3A] pb-6 sm:pb-8">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <div className="flex items-center gap-2 font-mono text-[9px] tracking-[2px] text-[#8290A9]">
+                <span>PERFORMANCE</span>
+                <ChevronRight size={11} />
+                <span>EXPERIMENT 02</span>
+              </div>
+
+              <h1 className="mt-4 text-4xl font-semibold tracking-[-2px] sm:text-5xl lg:text-[58px]">
+                Policy <span className="text-[#638CFF]">Lab.</span>
+              </h1>
+
+              <p className="mt-3 max-w-lg text-xs leading-6 text-[#8793AA] sm:text-sm">
+                Put cache eviction strategies under pressure. Compare their
+                behaviour, measure performance, and find the policy that fits your workload.
+              </p>
             </div>
 
-            <h1 className="mt-4 text-4xl font-bold tracking-[-2px] md:text-6xl">
-              Policy{" "}
-              <span className="font-serif font-normal italic text-[#ff795e]">
-                Lab.
-              </span>
-            </h1>
-
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[#929aaa]">
-              Compare eviction strategies under identical workloads.
-              Understand the trade-offs behind every cache decision.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-lg border border-[#303746] px-3 py-2 font-mono text-[10px] text-[#a5adbb]">
-            <span className={`h-2 w-2 rounded-full ${
-              loading ? "animate-pulse bg-amber-400" :
-              experiment ? "bg-[#b8d78c]" : "bg-[#929aaa]"
-            }`} />
-            {loading ? "RUNNING BENCHMARK" : experiment ? "RESULTS READY" : "BENCHMARK ENGINE"}
-          </div>
-        </div>
-
-        {/* ERROR STATE */}
-        {error && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-900/70 bg-red-950/30 p-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle size={19} className="mt-0.5 shrink-0 text-red-400" />
-
+            <div className="flex items-center gap-3 border border-[#28354B] bg-[#111827] px-4 py-3">
+              <span className={`h-2 w-2 rounded-full ${
+                loading ? "animate-pulse bg-[#36D9E8]" :
+                experiment ? "bg-[#36D9E8]" : "bg-[#638CFF]"
+              }`} />
               <div>
-                <strong className="text-sm text-red-300">
-                  Experiment failed
-                </strong>
-                <p className="mt-1 text-xs leading-5 text-red-300/80">
+                <p className="font-mono text-[9px] tracking-widest text-[#8290A9]">
+                  ENGINE STATUS
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#D6DFEF]">
+                  {loading ? "Experiment running" : experiment ? "Results available" : "Ready for experiment"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* ERROR */}
+        {error && (
+          <div className="mt-5 flex flex-col justify-between gap-3 border border-[#653D4B] bg-[#20131D] p-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-[#F08B9B]" />
+              <div>
+                <p className="text-xs font-semibold text-[#F08B9B]">Experiment failed</p>
+                <p className="mt-1 break-words text-xs leading-5 text-[#C58F9D]">
                   {error}
                 </p>
               </div>
             </div>
-
             <button
               onClick={retryBenchmark}
               disabled={loading}
-              className="flex items-center gap-2 rounded-lg border border-red-400/20 px-3 py-2 text-xs text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"
+              className="flex shrink-0 items-center justify-center gap-2 border border-[#653D4B] px-3 py-2 text-xs text-[#F08B9B] transition hover:bg-[#301B28] disabled:opacity-50"
             >
-              <RefreshCw size={13} />
-              Retry
+              <RefreshCw size={13} /> Retry
             </button>
           </div>
         )}
 
-        {/* CONFIGURATION */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-[.85fr_1.5fr]">
+        {/* MAIN WORKSPACE */}
+        <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(390px,0.95fr)]">
 
-          <section className="rounded-xl border border-[#303746] bg-[#141a25] p-5 md:p-6">
-            <SectionLabel>02.1 / EXPERIMENT CONFIGURATION</SectionLabel>
+          {/* CONFIGURATION */}
+          <section className="min-w-0">
 
-            <h2 className="mt-3 text-xl font-semibold">
-              Set your parameters.
-            </h2>
+            {/* WORKLOAD */}
+            <div className="border border-[#202A3A] bg-[#0D1220] p-4 sm:p-6">
+              <SectionHeading
+                index="01"
+                title="Choose a workload"
+                description="Select the access pattern you want to simulate."
+              />
 
-            <div className="mt-7 space-y-6">
+              <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {workloads.map((item) => {
+                  const active = workload === item.value;
 
-              {/* WORKLOAD */}
-              <div>
-                <label className="mb-2 block text-xs text-[#aab1bd]">
-                  Workload pattern
-                </label>
+                  return (
+                    <button
+                      key={item.value}
+                      disabled={loading}
+                      onClick={() => updateConfiguration(setWorkload, item.value)}
+                      className={`group relative min-w-0 border p-3 text-left transition sm:p-4 ${
+                        active
+                          ? "border-[#638CFF] bg-[#172440]"
+                          : "border-[#28354B] bg-[#111827] hover:border-[#435C88] hover:bg-[#141E31]"
+                      } disabled:cursor-not-allowed disabled:opacity-60`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`font-mono text-[9px] tracking-wider ${
+                          active ? "text-[#36D9E8]" : "text-[#65748E]"
+                        }`}>
+                          PATTERN / {item.code}
+                        </span>
+                        {active && <CheckCircle2 size={14} className="text-[#36D9E8]" />}
+                      </div>
 
-                <select
-                  value={workload}
-                  disabled={loading}
-                  onChange={(e) =>
-                    updateConfiguration(setWorkload, e.target.value)
-                  }
-                  className="w-full rounded-lg border border-[#303746] bg-[#0d121b] px-3 py-3 text-sm text-white outline-none focus:border-[#ff795e] disabled:opacity-50"
-                >
-                  {workloads.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                      <h3 className={`mt-3 text-sm font-semibold ${
+                        active ? "text-[#E5EAF5]" : "text-[#D0D9E9]"
+                      }`}>
+                        {item.label}
+                      </h3>
 
-                <p className="mt-2 text-xs leading-5 text-[#7f8999]">
-                  {selectedWorkload?.description}
-                </p>
+                      <p className="mt-1 min-h-[34px] text-[10px] leading-[17px] text-[#8793AA]">
+                        {item.description}
+                      </p>
+
+                      <div className="mt-3 border-t border-[#28354B] pt-2">
+                        <span className={`text-[9px] ${
+                          active ? "text-[#36D9E8]" : "text-[#65748E]"
+                        }`}>
+                          {item.pattern}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* NUMERIC PARAMETERS */}
-              {[
-                {
-                  label: "Cache capacity",
-                  value: capacity,
-                  setter: setCapacity,
-                  min: 1,
-                  max: 10000,
-                  step: 1
-                },
-                {
-                  label: "Request count",
-                  value: requestCount,
-                  setter: setRequestCount,
-                  min: 100,
-                  max: 100000,
-                  step: 100
-                },
-                {
-                  label: "Key range",
-                  value: keyRange,
-                  setter: setKeyRange,
-                  min: 21,
-                  max: 100000,
-                  step: 1
-                }
-              ].map((field) => (
-                <div key={field.label}>
-                  <div className="mb-2 flex justify-between text-xs">
-                    <label className="text-[#aab1bd]">
-                      {field.label}
-                    </label>
+            {/* PARAMETERS */}
+            <div className="mt-5 border border-[#202A3A] bg-[#0D1220] p-4 sm:p-6">
+              <SectionHeading
+                index="02"
+                title="Experiment parameters"
+                description="Control the size and intensity of your simulation."
+              />
 
-                    <span className="font-mono text-[#ff927b]">
-                      {Number(field.value || 0).toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  <input
-                    type="number"
-                    min={field.min}
-                    max={field.max}
-                    step={field.step}
-                    value={field.value}
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Cache capacity"
+                  value={capacity}
+                  onChange={(v) => updateConfiguration(setCapacity, v)}
+                  min={1}
+                  max={10000}
+                  suffix="ENTRIES"
+                  disabled={loading}
+                />
+                <Field
+                  label="Key range"
+                  value={keyRange}
+                  onChange={(v) => updateConfiguration(setKeyRange, v)}
+                  min={21}
+                  max={100000}
+                  suffix="KEYS"
+                  disabled={loading}
+                />
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Total requests"
+                    value={requestCount}
+                    onChange={(v) => updateConfiguration(setRequestCount, v)}
+                    min={100}
+                    max={100000}
+                    step={100}
+                    suffix="OPERATIONS"
                     disabled={loading}
-                    onChange={(e) =>
-                      updateConfiguration(field.setter, e.target.value)
-                    }
-                    className="w-full rounded-lg border border-[#303746] bg-[#0d121b] px-3 py-3 text-sm text-white outline-none focus:border-[#ff795e] disabled:opacity-50"
                   />
                 </div>
-              ))}
+              </div>
 
-              {/* POLICIES */}
-              <div className="rounded-lg border border-[#303746] bg-[#0d121b] p-3">
-                <div className="font-mono text-[9px] tracking-widest text-[#929aaa]">
-                  COMPARISON POLICIES
+              <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#202A3A] pt-5">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-9 w-9 place-items-center border border-[#30415F] bg-[#17243B] text-[#638CFF]">
+                    <RotateCcw size={15} />
+                  </div>
+                  <div>
+                    <p className="font-mono text-[9px] text-[#8290A9]">WARM-UP</p>
+                    <p className="mt-1 text-sm font-semibold">02 runs</p>
+                  </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {policies.map((policy) => (
-                    <span
-                      key={policy}
-                      className="rounded-md border border-[#485267] px-3 py-2 font-mono text-xs text-[#e6e9ed]"
-                    >
-                      {policy}
-                    </span>
-                  ))}
+                <div className="flex items-center gap-3">
+                  <div className="grid h-9 w-9 place-items-center border border-[#30415F] bg-[#17243B] text-[#36D9E8]">
+                    <Activity size={15} />
+                  </div>
+                  <div>
+                    <p className="font-mono text-[9px] text-[#8290A9]">MEASURED</p>
+                    <p className="mt-1 text-sm font-semibold">05 runs</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="text-[10px] leading-5 text-[#7f8999]">
-                2 warm-up runs · 5 measured runs · Identical workload per policy
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[9px] tracking-wider text-[#8290A9]">
+                  POLICIES
+                </span>
+                {policies.map((policy) => (
+                  <span key={policy} className="border border-[#28354B] bg-[#111827] px-3 py-1.5 font-mono text-[10px] text-[#D0D9E9]">
+                    {policy}
+                  </span>
+                ))}
               </div>
 
-              {/* RUN BUTTON */}
-              <button
-                onClick={handleRun}
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#ed7055] px-4 py-3.5 text-sm font-semibold text-[#17191e] transition hover:bg-[#ff896d] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {loading ? (
-                  <>
-                    <RefreshCw size={16} className="animate-spin" />
-                    Running experiment...
-                  </>
-                ) : (
-                  <>
-                    <Play size={16} />
-                    Run comparison
-                  </>
-                )}
-              </button>
+              <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                <button
+                  onClick={handleRun}
+                  disabled={loading}
+                  className="flex flex-1 items-center justify-center gap-2 bg-[#638CFF] px-4 py-3.5 text-xs font-semibold text-[#07101F] transition hover:bg-[#7DA0FF] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading ? (
+                    <><RefreshCw size={15} className="animate-spin" /> Running benchmark</>
+                  ) : (
+                    <><Play size={15} /> Run comparison <ArrowUpRight size={14} /></>
+                  )}
+                </button>
 
-              <button
-                onClick={resetExperiment}
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#303746] px-4 py-3 text-xs text-[#aab1bd] transition hover:bg-[#202936] disabled:opacity-50"
-              >
-                <RotateCcw size={14} />
-                Reset results
-              </button>
+                <button
+                  onClick={resetExperiment}
+                  disabled={loading}
+                  className="flex items-center justify-center gap-2 border border-[#28354B] px-4 py-3.5 text-xs text-[#A6B1C5] transition hover:bg-[#17243B] disabled:opacity-50"
+                >
+                  <RotateCcw size={14} /> Reset
+                </button>
+              </div>
             </div>
           </section>
 
-          {/* RIGHT SIDE */}
-          <div className="space-y-5">
+          {/* RESULTS COLUMN */}
+          <section className="min-w-0">
 
-            {/* EXECUTION SUMMARY */}
-            <section className="rounded-xl border border-[#303746] bg-[#141a25] p-5 md:p-6">
-              <div className="flex items-center justify-between">
-                <SectionLabel>02.2 / EXECUTION SUMMARY</SectionLabel>
-                <Activity size={17} className="text-[#ff795e]" />
+            {/* OVERVIEW */}
+            <div className="border border-[#202A3A] bg-[#0D1220] p-4 sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <SectionHeading
+                  index="03"
+                  title="Execution overview"
+                  description="Current experiment configuration."
+                />
+                <Layers3 size={19} className="shrink-0 text-[#638CFF]" />
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3">
-                <Metric label="POLICIES" value="03" icon={Database} />
-                <Metric label="WARM-UP RUNS" value="02" icon={RotateCcw} />
-                <Metric label="MEASURED RUNS" value="05" icon={Gauge} />
+              <div className="mt-6 grid grid-cols-2 gap-y-5 sm:grid-cols-3">
+                <MetricCard label="POLICIES" value="03" icon={Database} />
+                <MetricCard label="WARM-UP" value="02" icon={RotateCcw} />
+                <MetricCard label="MEASURED" value="05" icon={Gauge} />
               </div>
 
-              <div className="mt-5 flex flex-wrap gap-2 text-[10px] text-[#929aaa]">
-                <span className="rounded-md bg-[#202936] px-3 py-2">
-                  WORKLOAD: {workload.toUpperCase()}
-                </span>
-
-                <span className="rounded-md bg-[#202936] px-3 py-2">
-                  CAPACITY: {capacity || "—"}
-                </span>
-
-                <span className="rounded-md bg-[#202936] px-3 py-2">
-                  REQUESTS: {Number(requestCount || 0).toLocaleString("en-IN")}
-                </span>
+              <div className="mt-6 border-t border-[#202A3A] pt-4">
+                <div className="flex flex-wrap gap-x-5 gap-y-3 text-[10px]">
+                  <div>
+                    <span className="text-[#65748E]">WORKLOAD</span>
+                    <p className="mt-1 font-medium text-[#36D9E8]">{selectedWorkload?.label}</p>
+                  </div>
+                  <div>
+                    <span className="text-[#65748E]">CAPACITY</span>
+                    <p className="mt-1 font-mono text-[#D0D9E9]">{capacity || "—"}</p>
+                  </div>
+                  <div>
+                    <span className="text-[#65748E]">KEY RANGE</span>
+                    <p className="mt-1 font-mono text-[#D0D9E9]">{keyRange || "—"}</p>
+                  </div>
+                  <div>
+                    <span className="text-[#65748E]">REQUESTS</span>
+                    <p className="mt-1 font-mono text-[#D0D9E9]">
+                      {Number(requestCount || 0).toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                </div>
               </div>
-            </section>
+            </div>
 
             {/* LOADING */}
             {loading && (
-              <div className="rounded-xl border border-[#303746] bg-[#141a25] p-8 text-center">
-                <RefreshCw
-                  className="mx-auto animate-spin text-[#ff795e]"
-                  size={28}
-                />
-
-                <p className="mt-4 text-sm font-semibold">
-                  Analyzing cache policies
+              <div className="mt-5 border border-[#202A3A] bg-[#0D1220] p-8 sm:p-10">
+                <div className="mx-auto grid h-12 w-12 place-items-center border border-[#30415F] bg-[#17243B] text-[#638CFF]">
+                  <RefreshCw size={21} className="animate-spin" />
+                </div>
+                <h3 className="mt-5 text-center text-sm font-semibold">Running policy comparison</h3>
+                <p className="mt-2 text-center text-xs leading-5 text-[#8793AA]">
+                  Processing warm-up and measured runs across all three policies.
                 </p>
-
-                <p className="mt-2 text-xs text-[#929aaa]">
-                  Running warm-ups and measured experiments. Please wait.
-                </p>
-
-                <div className="mx-auto mt-5 h-1 max-w-xs overflow-hidden rounded-full bg-[#303746]">
-                  <div className="h-full w-1/2 animate-pulse rounded-full bg-[#ed7055]" />
+                <div className="mx-auto mt-6 h-[2px] max-w-xs overflow-hidden bg-[#28354B]">
+                  <div className="h-full w-1/2 animate-pulse bg-[#638CFF]" />
                 </div>
               </div>
             )}
 
             {/* EMPTY */}
             {!experiment && !loading && !error && (
-              <EmptyState
-                title="Awaiting experiment"
-                description="Configure your workload and run a comparison. Results from your benchmark engine will appear here."
-              />
+              <div className="mt-5">
+                <EmptyState
+                  title="No experiment selected"
+                  description="Your results will appear here once the benchmark engine completes a comparison."
+                  icon={BarChart3}
+                />
+              </div>
             )}
 
-            {/* RESULTS SUMMARY */}
+            {/* RESULTS */}
             {experiment && !loading && (
-              <section className="rounded-xl border border-[#303746] bg-[#141a25] p-5 md:p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <SectionLabel>EXPERIMENT COMPLETE</SectionLabel>
-
-                  <span className="flex items-center gap-1.5 rounded-md bg-[#263729] px-3 py-1.5 font-mono text-[9px] text-[#c4e59a]">
-                    <CheckCircle2 size={12} />
-                    RESULTS RECEIVED
+              <div className="mt-5 border border-[#202A3A] bg-[#0D1220]">
+                <div className="flex items-center justify-between gap-3 border-b border-[#202A3A] p-4 sm:p-5">
+                  <div>
+                    <p className="font-mono text-[9px] tracking-[1.5px] text-[#8290A9]">
+                      BENCHMARK OUTPUT
+                    </p>
+                    <h3 className="mt-2 text-base font-semibold">Comparison results</h3>
+                  </div>
+                  <span className="flex items-center gap-1.5 text-[9px] font-mono text-[#36D9E8]">
+                    <CheckCircle2 size={13} /> COMPLETE
                   </span>
                 </div>
 
                 {results.length === 0 ? (
                   <EmptyState
                     title="No policy results"
-                    description="The benchmark response did not contain any comparable policy results."
+                    description="The benchmark response did not contain comparable policy results."
                   />
                 ) : (
-                  <>
-                    <div className="mt-5 flex items-center gap-3">
-                      <Trophy className="text-[#ff795e]" size={22} />
-
-                      <div>
-                        <p className="text-xs text-[#929aaa]">
-                          Highest hit ratio
-                        </p>
-
-                        <h3 className="text-xl font-bold">
-                          {winner?.[0] ?? "—"}
-                        </h3>
+                  <div className="p-4 sm:p-5">
+                    <div className="border border-[#30415F] bg-[#111D33] p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-[#638CFF]">
+                          <Trophy size={17} />
+                          <span className="font-mono text-[9px] tracking-wider">
+                            TOP PERFORMER
+                          </span>
+                        </div>
+                        <span className="text-[9px] text-[#8290A9]">BY HIT RATIO</span>
                       </div>
 
-                      {winner && (
-                        <span className="ml-auto font-mono text-lg text-[#c4e59a]">
-                          {percentage(winner[1].hitRatio)}
-                        </span>
-                      )}
+                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                          <h4 className="text-3xl font-semibold tracking-tight text-[#E5EAF5]">
+                            {winner?.[0] ?? "—"}
+                          </h4>
+                          <p className="mt-1 text-[10px] text-[#8793AA]">
+                            Highest cache hit ratio
+                          </p>
+                        </div>
+                        <p className="font-mono text-2xl text-[#36D9E8]">
+                          {winner ? percentage(winner[1].hitRatio) : "—"}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="mt-6 space-y-5">
-                      {results.map(([policy, result]) => {
-                        const ratio = getHitRatio(result.hitRatio);
-                        const isWinner = winner?.[0] === policy;
+                    <div className="mt-6">
+                      <div className="mb-4 flex items-center justify-between">
+                        <p className="font-mono text-[9px] tracking-wider text-[#8290A9]">
+                          POLICY PERFORMANCE
+                        </p>
+                        <p className="text-[9px] text-[#65748E]">HIT RATIO</p>
+                      </div>
 
-                        return (
-                          <div key={policy}>
-                            <div className="mb-2 flex justify-between text-xs">
-                              <div className="flex items-center gap-2">
-                                <strong>{policy}</strong>
+                      <div className="space-y-5">
+                        {results.map(([policy, result]) => {
+                          const ratio = getHitRatio(result.hitRatio);
+                          const isWinner = winner?.[0] === policy;
 
-                                {isWinner && (
-                                  <span className="rounded bg-[#263729] px-2 py-0.5 text-[8px] text-[#c4e59a]">
-                                    BEST HIT RATIO
-                                  </span>
-                                )}
+                          return (
+                            <div key={policy}>
+                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-semibold">{policy}</span>
+                                  {isWinner && (
+                                    <span className="font-mono text-[8px] tracking-wider text-[#36D9E8]">
+                                      BEST
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-mono text-xs text-[#D0D9E9]">
+                                  {percentage(result.hitRatio)}
+                                </span>
                               </div>
 
-                              <span className="font-mono text-[#ff927b]">
-                                {percentage(result.hitRatio)}
-                              </span>
+                              <div className="h-[6px] overflow-hidden bg-[#202A3A]">
+                                <div
+                                  className={`h-full transition-all duration-700 ${
+                                    isWinner ? "bg-[#36D9E8]" : "bg-[#638CFF]"
+                                  }`}
+                                  style={{ width: `${ratio}%` }}
+                                />
+                              </div>
                             </div>
-
-                            <div className="h-2 overflow-hidden rounded-full bg-[#303746]">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  isWinner ? "bg-[#b8d78c]" : "bg-[#ed7055]"
-                                }`}
-                                style={{ width: `${ratio}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </>
+                  </div>
                 )}
-              </section>
+              </div>
             )}
-          </div>
+
+            {/* DETAILS */}
+            {experiment && !loading && results.length > 0 && (
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="border border-[#202A3A] bg-[#0D1220] p-4">
+                  <div className="flex items-center gap-2 text-[#8793AA]">
+                    <Zap size={14} className="text-[#638CFF]" />
+                    <span className="font-mono text-[9px] tracking-wider">WORKLOAD</span>
+                  </div>
+                  <p className="mt-3 text-sm font-semibold">{selectedWorkload?.label}</p>
+                  <p className="mt-1 text-[10px] text-[#8793AA]">{selectedWorkload?.pattern}</p>
+                </div>
+
+                <div className="border border-[#202A3A] bg-[#0D1220] p-4">
+                  <div className="flex items-center gap-2 text-[#8793AA]">
+                    <Target size={14} className="text-[#36D9E8]" />
+                    <span className="font-mono text-[9px] tracking-wider">EXPERIMENT ID</span>
+                  </div>
+                  <p className="mt-3 break-all font-mono text-sm text-[#D0D9E9]">
+                    {experiment.experimentId ?? "—"}
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#8793AA]">
+                    Benchmark execution reference
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* DETAILED RESULTS */}
+        {/* DETAILED COMPARISON */}
         {experiment && !loading && results.length > 0 && (
-          <section className="mt-7 overflow-hidden rounded-xl border border-[#303746] bg-[#141a25]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#303746] p-5">
+          <section className="mt-6 border border-[#202A3A] bg-[#0D1220]">
+            <div className="flex flex-col justify-between gap-3 border-b border-[#202A3A] p-4 sm:flex-row sm:items-center sm:p-5">
               <div>
-                <SectionLabel>02.3 / PERFORMANCE ANALYSIS</SectionLabel>
-                <h2 className="mt-2 text-xl font-semibold">
-                  Policy comparison
-                </h2>
+                <p className="font-mono text-[9px] tracking-[1.7px] text-[#8290A9]">
+                  04 / DETAILED BREAKDOWN
+                </p>
+                <h2 className="mt-2 text-lg font-semibold">Performance metrics</h2>
+                <p className="mt-1 text-[10px] text-[#8793AA]">
+                  Full comparison across all eviction policies.
+                </p>
               </div>
-
-              <span className="font-mono text-[10px] text-[#929aaa]">
-                ID: {experiment.experimentId ?? "—"}
-              </span>
+              <div className="flex items-center gap-2 text-[9px] text-[#8793AA]">
+                <Cpu size={13} className="text-[#638CFF]" />
+                ENGINE REPORTED METRICS
+              </div>
             </div>
 
-            {/* RESULTS TABLE */}
-            <div className="overflow-x-auto">
+            {/* MOBILE CARDS */}
+            <div className="space-y-3 p-4 md:hidden">
+              {results.map(([policy, result]) => (
+                <div key={policy} className="border border-[#28354B] bg-[#111827] p-4">
+                  <div className="flex items-center justify-between border-b border-[#28354B] pb-3">
+                    <span className="text-sm font-semibold">{policy}</span>
+                    {winner?.[0] === policy && (
+                      <span className="flex items-center gap-1 text-[9px] text-[#36D9E8]">
+                        <Trophy size={12} /> BEST HIT RATIO
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4">
+                    {metricDefinitions.map((metric) => (
+                      <div key={metric.key} className="min-w-0">
+                        <p className="text-[9px] uppercase tracking-wider text-[#65748E]">
+                          {metric.label}
+                        </p>
+                        <p className={`mt-1 break-words font-mono text-xs ${
+                          metric.key === "hitRatio" ? "text-[#36D9E8]" : "text-[#D0D9E9]"
+                        }`}>
+                          {formatMetric(result[metric.key], metric.type)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* DESKTOP TABLE */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[850px] text-left text-xs">
-                <thead className="bg-[#101620] font-mono text-[9px] tracking-wider text-[#929aaa]">
+                <thead className="bg-[#111827] font-mono text-[9px] tracking-wider text-[#8290A9]">
                   <tr>
-                    {[
-                      "POLICY",
-                      "HIT RATIO",
-                      "MISS RATIO",
-                      "THROUGHPUT",
-                      "AVG LATENCY",
-                      "P95 LATENCY",
-                      "P99 LATENCY",
-                      "EVICTIONS"
-                    ].map((label) => (
-                      <th
-                        key={label}
-                        className="px-4 py-4 font-normal"
-                      >
-                        {label}
+                    <th className="px-5 py-4 font-normal">POLICY</th>
+                    {metricDefinitions.map((metric) => (
+                      <th key={metric.key} className="whitespace-nowrap px-4 py-4 font-normal">
+                        {metric.label.toUpperCase()}
                       </th>
                     ))}
                   </tr>
                 </thead>
-
                 <tbody>
                   {results.map(([policy, result]) => (
                     <tr
                       key={policy}
-                      className="border-t border-[#303746] transition hover:bg-white/[0.02]"
+                      className="border-t border-[#202A3A] transition hover:bg-[#141E31]"
                     >
-                      <td className="px-4 py-4 font-bold">
+                      <td className="whitespace-nowrap px-5 py-4 font-semibold">
                         <div className="flex items-center gap-2">
                           {policy}
                           {winner?.[0] === policy && (
-                            <Trophy size={13} className="text-[#c4e59a]" />
+                            <Trophy size={13} className="text-[#36D9E8]" />
                           )}
                         </div>
                       </td>
-
                       {metricDefinitions.map((metric) => (
                         <td
                           key={metric.key}
-                          className={`px-4 py-4 ${
-                            metric.key === "hitRatio"
-                              ? "text-[#c4e59a]"
-                              : "text-[#d2d6df]"
+                          className={`whitespace-nowrap px-4 py-4 font-mono ${
+                            metric.key === "hitRatio" ? "text-[#36D9E8]" : "text-[#D0D9E9]"
                           }`}
                         >
                           {formatMetric(result[metric.key], metric.type)}
@@ -711,19 +840,22 @@ export default function PolicyLab() {
               </table>
             </div>
 
-            <div className="border-t border-[#303746] px-5 py-4 text-[10px] leading-5 text-[#929aaa]">
-              <Clock3 size={13} className="mr-2 inline" />
-              Values are returned by your benchmark engine. Timings are machine-dependent and should be interpreted in the context of the same workload and environment.
+            <div className="flex items-start gap-2 border-t border-[#202A3A] px-4 py-4 text-[10px] leading-5 text-[#8793AA] sm:px-5">
+              <Clock3 size={13} className="mt-0.5 shrink-0 text-[#638CFF]" />
+              <p>
+                Values are returned by your benchmark engine. Timings are machine-dependent
+                and should be interpreted in the context of the same workload and environment.
+              </p>
             </div>
           </section>
         )}
 
         {/* FOOTER */}
-        <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-[#303746] pt-4 font-mono text-[9px] tracking-wider text-[#778294]">
+        <footer className="mt-8 flex flex-col justify-between gap-2 border-t border-[#202A3A] pt-4 font-mono text-[9px] tracking-wider text-[#65748E] sm:flex-row">
           <span>CACHECRAFT / POLICY LAB</span>
           <span>MEASURE · COMPARE · UNDERSTAND</span>
         </footer>
       </div>
-    </div>
+    </main>
   );
 }

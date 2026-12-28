@@ -1,18 +1,17 @@
 
 import { useEffect, useState } from "react";
 import {
-  Activity,
+  LayoutDashboard,
   GitCompareArrows,
   Database,
   Zap,
-  Archive,
-  ArrowUpRight,
+  History,
   Menu,
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  Wifi,
-  WifiOff
+  Activity,
+  ChevronRight
 } from "lucide-react";
 
 import Dashboard from "./pages/Dashboard";
@@ -23,13 +22,31 @@ import BenchmarkHistory from "./pages/BenchmarkHistory";
 
 import { checkBackend } from "./services/api";
 
-const items = [
-  { name: "Overview", icon: Activity, number: "01" },
-  { name: "Policy Lab", icon: GitCompareArrows, number: "02" },
-  { name: "Cache Simulator", icon: Database, number: "03" },
-  { name: "Stampede Lab", icon: Zap, number: "04" },
-  { name: "Benchmark History", icon: Archive, number: "05" }
+const navigation = [
+  {
+    section: "WORKSPACE",
+    items: [
+      { name: "Overview", icon: LayoutDashboard, number: "01" },
+      { name: "Cache Simulator", icon: Database, number: "02" },
+      { name: "Policy Lab", icon: GitCompareArrows, number: "03" },
+      { name: "Stampede Lab", icon: Zap, number: "04" }
+    ]
+  },
+  {
+    section: "ANALYTICS",
+    items: [
+      { name: "Benchmark History", icon: History, number: "05" }
+    ]
+  }
 ];
+
+const pageComponents = {
+  Overview: Dashboard,
+  "Cache Simulator": CacheSimulator,
+  "Policy Lab": PolicyLab,
+  "Stampede Lab": StampedeLab,
+  "Benchmark History": BenchmarkHistory
+};
 
 export default function App() {
   const [active, setActive] = useState("Overview");
@@ -41,10 +58,16 @@ export default function App() {
     let mounted = true;
 
     const checkConnection = async () => {
-      const status = await checkBackend();
+      try {
+        const status = await checkBackend();
 
-      if (mounted) {
-        setOnline(status);
+        if (mounted) {
+          setOnline(status);
+        }
+      } catch {
+        if (mounted) {
+          setOnline(false);
+        }
       }
     };
 
@@ -63,62 +86,41 @@ export default function App() {
     setMobileOpen(false);
   };
 
-  const renderPage = () => {
-    switch (active) {
-      case "Overview":
-        return <Dashboard />;
-
-      case "Policy Lab":
-        return <PolicyLab />;
-
-      case "Cache Simulator":
-        return <CacheSimulator />;
-
-      case "Stampede Lab":
-        return <StampedeLab />;
-
-      case "Benchmark History":
-        return <BenchmarkHistory />;
-
-      default:
-        return <Dashboard />;
-    }
-  };
+  const Page = pageComponents[active] || Dashboard;
 
   return (
-    <div className="app">
-
-      {/* Mobile overlay */}
+    <div className="cc-app">
       {mobileOpen && (
         <button
+          className="cc-overlay"
           type="button"
-          className="sidebar-overlay"
           aria-label="Close navigation"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* SIDEBAR */}
       <aside
-        className={`sidebar ${
-          collapsed ? "sidebar-collapsed" : ""
-        } ${mobileOpen ? "sidebar-mobile-open" : ""}`}
+        className={[
+          "cc-sidebar",
+          collapsed ? "is-collapsed" : "",
+          mobileOpen ? "is-mobile-open" : ""
+        ].join(" ")}
       >
-        <div className="brand">
-          <div className="brand-symbol">
-            C<span>.</span>
+        <div className="cc-brand">
+          <div className="cc-brand-icon">
+            <Database size={20} strokeWidth={2.2} />
           </div>
 
           {!collapsed && (
-            <div className="brand-copy">
-              <strong>cachecraft</strong>
-              <small>ENGINEERING / 001</small>
+            <div className="cc-brand-copy">
+              <strong>cachecraft<span>.</span></strong>
+              <small>PERFORMANCE ENGINEERING</small>
             </div>
           )}
 
           <button
+            className="cc-mobile-close"
             type="button"
-            className="mobile-close"
             onClick={() => setMobileOpen(false)}
             aria-label="Close sidebar"
           >
@@ -126,79 +128,81 @@ export default function App() {
           </button>
         </div>
 
-        {!collapsed && (
-          <div className="nav-caption">
-            YOUR WORKSPACE
-          </div>
-        )}
+        <div className="cc-navigation">
+          {navigation.map((group) => (
+            <div className="cc-nav-group" key={group.section}>
+              {!collapsed && (
+                <div className="cc-nav-heading">
+                  {group.section}
+                </div>
+              )}
 
-        <nav className="sidebar-nav">
-          {items.map((item) => {
-            const Icon = item.icon;
-            const selected = active === item.name;
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const selected = active === item.name;
 
-            return (
-              <button
-                type="button"
-                key={item.name}
-                title={collapsed ? item.name : undefined}
-                aria-current={selected ? "page" : undefined}
-                className={`nav-link ${
-                  selected ? "active" : ""
-                }`}
-                onClick={() => navigate(item.name)}
-              >
-                {!collapsed && (
-                  <span className="nav-index">
-                    {item.number}
-                  </span>
-                )}
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    title={collapsed ? item.name : undefined}
+                    aria-current={selected ? "page" : undefined}
+                    className={`cc-nav-item ${
+                      selected ? "is-active" : ""
+                    }`}
+                    onClick={() => navigate(item.name)}
+                  >
+                    <Icon size={17} strokeWidth={1.8} />
 
-                <Icon size={17} />
+                    {!collapsed && (
+                      <>
+                        <span>{item.name}</span>
+                        {selected && (
+                          <ChevronRight
+                            size={15}
+                            className="cc-nav-chevron"
+                          />
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
 
-                {!collapsed && (
-                  <span className="nav-text">
-                    {item.name}
-                  </span>
-                )}
-
-                {selected && !collapsed && (
-                  <ArrowUpRight size={14} className="nav-arrow" />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-bottom">
-
-          <div className="sidebar-connection">
-            <span className={`connection-dot ${
-              online ? "connected" : "disconnected"
-            }`} />
+        <div className="cc-sidebar-bottom">
+          <div className="cc-backend-status">
+            <span
+              className={`cc-status-indicator ${
+                online ? "is-online" : "is-offline"
+              }`}
+            />
 
             {!collapsed && (
               <div>
                 <strong>
-                  {online ? "Backend connected" : "Backend offline"}
+                  {online ? "Backend connected" : "Backend disconnected"}
                 </strong>
-                <small>LOCAL API / PORT 5000</small>
+                <small>API · PORT 5000</small>
               </div>
             )}
           </div>
 
           {!collapsed && (
-            <div className="sidebar-note">
-              <span>BUILT FOR CURIOSITY.</span>
-              <strong>Measure what matters.</strong>
+            <div className="cc-sidebar-footer">
+              <span>UNDERSTAND. SIMULATE. BENCHMARK.</span>
+              <strong>Built for performance.</strong>
               <small>VERSION 0.1.0</small>
             </div>
           )}
 
           <button
             type="button"
-            className="collapse-button"
-            onClick={() => setCollapsed(!collapsed)}
+            className="cc-collapse"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
               <PanelLeftOpen size={17} />
@@ -211,48 +215,45 @@ export default function App() {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
-      <main className={`main ${collapsed ? "main-expanded" : ""}`}>
-
-        <header className="topbar">
-
-          <div className="topbar-left">
+      <main className="cc-main">
+        <header className="cc-topbar">
+          <div className="cc-topbar-left">
             <button
               type="button"
-              className="mobile-menu"
+              className="cc-mobile-menu"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
             >
-              <Menu size={20} />
+              <Menu size={19} />
             </button>
 
-            <span className="topbar-label">WORKSPACE</span>
-            <span className="topbar-separator">/</span>
-            <strong>{active.toUpperCase()}</strong>
+            <span className="cc-breadcrumb-root">Workspace</span>
+            <ChevronRight size={14} />
+            <strong>{active}</strong>
           </div>
 
-          <div className="topbar-right">
+          <div className="cc-topbar-right">
+            <div className="cc-system-status">
+              <span
+                className={`cc-status-indicator ${
+                  online ? "is-online" : "is-offline"
+                }`}
+              />
+              <span>{online ? "SYSTEM ONLINE" : "SYSTEM OFFLINE"}</span>
+            </div>
 
-            <span className={`top-dot ${
-              online ? "online" : "offline"
-            }`} />
+            <div className="cc-topbar-divider" />
 
-            <span className="connection-label">
-              {online ? "SYSTEM ONLINE" : "SYSTEM OFFLINE"}
-            </span>
-
-            <span className="top-divider" />
-
-            <span className="topbar-product">
-              CACHECRAFT LAB
-            </span>
+            <div className="cc-product-label">
+              <Activity size={15} />
+              <span>ENGINEERING LAB</span>
+            </div>
           </div>
         </header>
 
-        <div className="page-content" key={active}>
-          {renderPage()}
+        <div className="cc-page-content" key={active}>
+          <Page />
         </div>
-
       </main>
     </div>
   );
